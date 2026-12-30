@@ -63,24 +63,13 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
 
   <section class="panel" id="voicePanel">
     <h2>音声アシスタント</h2>
-    <p class="note">マイクを開始すると、話しかけるだけで在庫の確認・更新や買い物リストへの追加ができます。</p>
+    <p class="note">マイクを開始すると、在庫の確認・更新、買い物リストへの追加、消費期限の登録ができます。</p>
     <div class="actions">
       <button class="primary" id="voiceStart" onclick="startVoice()">🎤 会話を開始</button>
       <button class="danger" id="voiceStop" onclick="stopVoice()" disabled>会話を終了</button>
     </div>
     <div id="voiceStatus" class="note" role="status" aria-live="polite" style="margin-top:9px">会話は停止中です。</div>
     <div id="voiceTranscript" class="meta" style="margin-top:6px"></div>
-  </section>
-
-  <section class="panel" id="barcodePanel">
-    <h2>バーコードで商品を登録</h2>
-    <p class="note">カメラでバーコードを読み取ります。商品情報の検索にはインターネット接続が必要です。</p>
-    <div class="actions">
-      <button class="secondary" id="scanStart" onclick="startBarcodeScan()">📷 バーコードを読み取る</button>
-      <button class="danger" id="scanStop" onclick="stopBarcodeScan()" disabled>読み取りを終了</button>
-    </div>
-    <video id="barcodeVideo" playsinline muted class="hidden" style="width:100%;max-height:260px;object-fit:contain;margin-top:10px;border-radius:10px;background:#111"></video>
-    <div id="barcodeStatus" class="note" role="status" aria-live="polite" style="margin-top:8px">カメラを使って商品コードを読み取れます。</div>
   </section>
 
   <section class="panel">
@@ -93,13 +82,12 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
       <input id="quantity" type="number" min="0" step="1" value="1" placeholder="数量">
       <input id="unit" maxlength="10" value="個" placeholder="単位（本・袋など）">
       <input id="expiry" type="date" aria-label="期限（任意）">
-      <input id="barcode" inputmode="numeric" placeholder="バーコード（自動入力）" aria-label="バーコード">
     </div>
     <div class="actions">
       <button class="primary" id="saveBtn" onclick="saveProduct()">登録する</button>
       <button class="secondary" id="cancelBtn" onclick="cancelEdit()" style="display:none">編集をやめる</button>
     </div>
-    <p class="note">期限は必要な商品のみ入力してください。登録内容はこの端末のブラウザに自動保存されます。</p>
+    <p class="note">期限は手入力のほか、音声で「牛乳の期限は1月5日」のように登録できます。登録内容はこの端末のブラウザに自動保存されます。</p>
   </section>
 
   <nav class="tabs">
@@ -153,13 +141,12 @@ function saveProduct(){
   const quantity = Math.max(0, parseInt(document.getElementById("quantity").value,10) || 0);
   const unit = document.getElementById("unit").value.trim() || "個";
   const expiry = document.getElementById("expiry").value;
-  const barcode = document.getElementById("barcode").value.trim();
   if(!name){ alert("商品名を入力してください。"); document.getElementById("name").focus(); return; }
   if(editingId){
     const p=products.find(x=>x.id===editingId);
-    if(p) Object.assign(p,{name,category,quantity,unit,expiry,barcode});
+    if(p) Object.assign(p,{name,category,quantity,unit,expiry});
   }else{
-    products.push({id:makeId(),name,category,quantity,unit,expiry,barcode});
+    products.push({id:makeId(),name,category,quantity,unit,expiry});
   }
   cancelEdit();
   persist();
@@ -172,7 +159,6 @@ function editProduct(id){
   document.getElementById("quantity").value=p.quantity;
   document.getElementById("unit").value=p.unit;
   document.getElementById("expiry").value=p.expiry||"";
-  document.getElementById("barcode").value=p.barcode||"";
   document.getElementById("formTitle").textContent="商品を編集";
   document.getElementById("saveBtn").textContent="変更を保存";
   document.getElementById("cancelBtn").style.display="block";
@@ -185,7 +171,6 @@ function cancelEdit(){
   document.getElementById("quantity").value="1";
   document.getElementById("unit").value="個";
   document.getElementById("expiry").value="";
-  document.getElementById("barcode").value="";
   document.getElementById("formTitle").textContent="商品を登録";
   document.getElementById("saveBtn").textContent="登録する";
   document.getElementById("cancelBtn").style.display="none";
@@ -254,7 +239,7 @@ function render(){
     const exp=expiryText(p.expiry);
     return `<div class="item">
       <div class="iteminfo"><div class="itemname">${escapeHtml(p.name)}</div>
-      <div class="meta">${escapeHtml(p.category)} ・ ${escapeHtml(p.unit)}${p.barcode?` ・ ${escapeHtml(p.barcode)}`:""}</div>
+      <div class="meta">${escapeHtml(p.category)} ・ ${escapeHtml(p.unit)}</div>
       ${exp?`<div class="warning">${escapeHtml(exp)}</div>`:""}</div>
       <div class="qty">${p.quantity}${escapeHtml(p.unit)}</div>
       <div class="actions">
@@ -311,13 +296,6 @@ function startVoice(){
     recognition.continuous=true;
     recognition.interimResults=false;
     recognition.maxAlternatives=1;
-    recognition.onspeechstart=()=>{
-      // ユーザーが話し始めたら、読み上げを即座に止める。
-      if(voiceSpeaking){
-        window.speechSynthesis.cancel();
-        voiceSpeaking=false;
-      }
-    };
     recognition.onresult=(event)=>{
       const result=event.results[event.results.length-1];
       if(!result.isFinal)return;
@@ -369,7 +347,17 @@ function updateVoiceButtons(){
   document.getElementById("voiceStop").disabled=!voiceActive;
 }
 function normalizeText(s){
-  return String(s).replace(/[　\s]/g,"").replace(/[。、！？!?]/g,"").toLowerCase();
+  return String(s).normalize("NFKC").replace(/[\u3000\s]/g,"").replace(/[。、！？!?]/g,"").toLowerCase();
+}
+function japaneseNumber(value){
+  const v=String(value);
+  if(/^\d+$/.test(v)) return Number(v);
+  const digits={"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+  if(v==="十") return 10;
+  if(v.startsWith("十")) return 10+(digits[v.slice(1)]||0);
+  if(v.includes("十")) return (digits[v.split("十")[0]]||1)*10+(digits[v.split("十")[1]]||0);
+  if(v.length===1 && digits[v]!==undefined) return digits[v];
+  return NaN;
 }
 function findProductBySpokenName(text){
   const normalized=normalizeText(text);
@@ -391,6 +379,39 @@ function handleVoiceCommand(raw){
       :"在庫はまだ登録されていません。"); return;
   }
 
+  // 音声で消費期限・賞味期限を登録／変更する。
+  // 全角数字・「です」・「まで」・漢数字など、音声認識の表記ゆれを吸収する。
+  const expiryText=String(text).normalize("NFKC").replace(/[、。]/g,"").trim();
+  const expiryMatch = expiryText.match(/^(.+?)(?:の)?(?:消費期限|賞味期限|期限)(?:は|を|が)?\s*(?:(今年|来年|再来年)\s*)?([0-9]{1,2})月([0-9]{1,2})日(?:まで|です)?$/)
+    || expiryText.match(/^(.+?)(?:は|の)?\s*(?:(今年|来年|再来年)\s*)?([0-9]{1,2})月([0-9]{1,2})日(?:まで|です)$/)
+    || expiryText.match(/^(.+?)(?:の)?(?:消費期限|賞味期限|期限)(?:は|を|が)?\s*(?:(今年|来年|再来年)\s*)?([〇零一二三四五六七八九十]{1,3})月([〇零一二三四五六七八九十]{1,3})日(?:まで|です)?$/);
+  if(expiryMatch){
+    const spokenName=expiryMatch[1].replace(/(?:の|は|を|が)$/,'').trim();
+    const yearWord=expiryMatch[2]||'';
+    const month=japaneseNumber(expiryMatch[3]), day=japaneseNumber(expiryMatch[4]);
+    const today=new Date();
+    let year=today.getFullYear();
+    if(yearWord==='来年') year++;
+    else if(yearWord==='再来年') year+=2;
+    else if(!yearWord && Number.isFinite(month) && Number.isFinite(day) && new Date(year,month-1,day)<new Date(today.getFullYear(),today.getMonth(),today.getDate())) year++;
+    const check=new Date(year,month-1,day);
+    if(!Number.isFinite(month)||!Number.isFinite(day)||month<1||month>12||day<1||check.getMonth()!==month-1||check.getDate()!==day){
+      speakReply('日付が正しくありません。月日をもう一度お願いします。');return;
+    }
+    if(!spokenName){speakReply('商品名が聞き取れませんでした。例えば、牛乳の期限は1月5日、と話してください。');return;}
+    const found=products.find(p=>normalizeText(p.name)===normalizeText(spokenName))
+      || products.find(p=>normalizeText(spokenName).includes(normalizeText(p.name)));
+    const date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    if(found){
+      found.expiry=date;
+      persist(); render();
+      speakReply(found.name+'の期限を'+month+'月'+day+'日に変更しました。');return;
+    }
+    products.push({id:makeId(),name:spokenName,category:'食品',quantity:1,unit:'個',expiry:date});
+    persist(); render();
+    speakReply(spokenName+'を1個、期限'+month+'月'+day+'日で登録しました。');return;
+  }
+
   const existing=findProductBySpokenName(text);
   if(/買い物リストに追加|買うものに追加|買い物に追加/.test(n)){
     const name=existing?existing.name:text
@@ -401,38 +422,6 @@ function handleVoiceCommand(raw){
     }
     speakReply(name+"を買い物リストに追加しました。");return;
   }
-  // 音声で消費期限を登録・変更する例：「牛乳の期限は1月5日」
-  const expiryMatch = text.match(/^(.+?)(?:の)?(?:消費期限|賞味期限|期限)(?:は|を)?\\s*(?:(今年|来年|再来年)\\s*)?(\\d{1,2})月(\\d{1,2})日(?:まで)?$/);
-  if(expiryMatch){
-    const spokenName=expiryMatch[1].replace(/を$/,"").trim();
-    const yearWord=expiryMatch[2]||"";
-    const month=parseInt(expiryMatch[3],10), day=parseInt(expiryMatch[4],10);
-    const today=new Date();
-    let year=today.getFullYear();
-    if(yearWord==="来年") year++;
-    else if(yearWord==="再来年") year+=2;
-    else if(!yearWord){
-      const candidate=new Date(year,month-1,day);
-      if(candidate < new Date(today.getFullYear(),today.getMonth(),today.getDate())) year++;
-    }
-    const check=new Date(year,month-1,day);
-    if(check.getMonth()!==month-1 || check.getDate()!==day){
-      speakReply("日付が正しくありません。もう一度お願いします。");return;
-    }
-    const found=products.find(p=>normalizeText(p.name)===normalizeText(spokenName))
-      || products.find(p=>normalizeText(spokenName).includes(normalizeText(p.name)));
-    if(found){
-      found.expiry=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
-      persist();
-      speakReply(found.name+"の期限を"+month+"月"+day+"日にしました。");return;
-    }
-    // 未登録の商品は期限付きで新規登録する。
-    products.push({id:makeId(),name:spokenName,category:"食品",quantity:1,unit:"個",
-      expiry:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),barcode:""});
-    persist();
-    speakReply(spokenName+"を1個、期限"+month+"月"+day+"日で登録しました。");return;
-  }
-
   if(existing && /(使った|消費した|減った|なくなった)/.test(n)){
     const m=n.match(/(\d+)(本|個|袋|箱|パック|枚|杯|台|セット)?(使った|消費した|減った)/);
     const amount=m?parseInt(m[1],10):1;
