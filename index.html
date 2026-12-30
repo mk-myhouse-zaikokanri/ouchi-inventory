@@ -268,7 +268,7 @@ function setVoiceStatus(message){
 function speakReply(message){
   if(!("speechSynthesis" in window)){ setVoiceStatus(message); return; }
   voiceSpeaking=true;
-  if(recognition){ try{ recognition.stop(); }catch(e){} }
+  // 読み上げ中も音声認識を止めず、ユーザーの割り込みを検出する。
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(message);
   utterance.lang="ja-JP";
@@ -296,6 +296,13 @@ function startVoice(){
     recognition.continuous=true;
     recognition.interimResults=false;
     recognition.maxAlternatives=1;
+    recognition.onspeechstart=()=>{
+      // ユーザーが話し始めたら、説明の読み上げを即時中断。
+      if(voiceSpeaking){
+        window.speechSynthesis.cancel();
+        voiceSpeaking=false;
+      }
+    };
     recognition.onresult=(event)=>{
       const result=event.results[event.results.length-1];
       if(!result.isFinal)return;
@@ -313,7 +320,7 @@ function startVoice(){
       }
     };
     recognition.onend=()=>{
-      if(voiceActive&&!voiceSpeaking) setTimeout(startRecognition,500);
+      if(voiceActive) setTimeout(startRecognition,500);
     };
   }
   voiceActive=true;
@@ -321,7 +328,7 @@ function startVoice(){
   speakReply("こんにちは。在庫のことを何でも聞いてください。");
 }
 function startRecognition(){
-  if(!voiceActive||voiceSpeaking||!recognition||restartingRecognition)return;
+  if(!voiceActive||!recognition||restartingRecognition)return;
   restartingRecognition=true;
   try{ recognition.start(); }catch(e){}
   setTimeout(()=>{restartingRecognition=false;},700);
