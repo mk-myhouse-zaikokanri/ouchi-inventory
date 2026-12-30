@@ -119,6 +119,9 @@ let recognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
 let restartingRecognition = false;
+let lastVoiceTranscript = "";
+let lastVoiceTranscriptAt = 0;
+let lastUnknownReplyAt = 0;
 let products = [];
 let shopping = [];
 let editingId = null;
@@ -304,11 +307,19 @@ function startVoice(){
       }
     };
     recognition.onresult=(event)=>{
-      const result=event.results[event.results.length-1];
-      if(!result.isFinal)return;
-      const text=result[0].transcript.trim();
-      document.getElementById("voiceTranscript").textContent="聞き取り："+text;
-      handleVoiceCommand(text);
+      // 新しく確定した結果だけ処理する（同じ結果の二重実行を防ぐ）
+      for(let i=event.resultIndex;i<event.results.length;i++){
+        const result=event.results[i];
+        if(!result.isFinal)continue;
+        const spoken=result[0].transcript.trim();
+        if(!spoken)continue;
+        document.getElementById("voiceTranscript").textContent="聞き取り："+spoken;
+        const now=Date.now();
+        if(spoken===lastVoiceTranscript && now-lastVoiceTranscriptAt<2500)continue;
+        lastVoiceTranscript=spoken;
+        lastVoiceTranscriptAt=now;
+        handleVoiceCommand(spoken);
+      }
     };
     recognition.onerror=(event)=>{
       if(event.error==="not-allowed"||event.error==="service-not-allowed"){
@@ -422,14 +433,32 @@ function handleVoiceCommand(raw){
   }
 
   const existing=findProductBySpokenName(text);
-  if(/買い物リストに追加|買うものに追加|買い物に追加/.test(n)){
-    const name=existing?existing.name:text
-      .replace(/を?買い物リストに追加|を?買うものに追加|を?買い物に追加/g,"").trim();
-    if(!name){speakReply("商品名が聞き取れませんでした。もう一度お願いします。");return;}
-    if(!shopping.some(s=>normalizeText(s.name)===normalizeText(name))){
-      shopping.push({id:makeId(),name,qty:"",done:false});persist();
+  // 買い物リストへの追加は、語順の違いを許容する。
+  // 例：「牛乳を買い物リストに追加」「買い物リストに牛乳を追加」
+  const shoppingPatterns=[
+    /^(.+?)(?:を)?(?:買い物リスト|買うものリスト|買い物|買うもの)に(?:追加|入れて|入れといて|登録)(?:して)?$/,
+    /^(?:買い物リスト|買うものリスト|買い物|買うもの)に(.+?)(?:を)?(?:追加|入れて|入れといて|登録)(?:して)?$/,
+    /^(.+?)(?:を)?(?:買っておいて|買っといて)$/
+  ];
+  let shoppingName="";
+  for(const pattern of shoppingPatterns){
+    const match=text.match(pattern);
+    if(match){shoppingName=match[1].trim();break;}
+  }
+  if(shoppingName){
+    // 語尾の助詞や丁寧表現を取り除く
+    shoppingName=shoppingName.replace(/(?:を|は|の)$/," ").trim();
+    const known=products.find(p=>normalizeText(p.name)===normalizeText(shoppingName));
+    if(known)shoppingName=known.name;
+    if(!shoppingName){
+      speakReply("商品名が分かりませんでした。商品名を先に言ってください。");return;
     }
-    speakReply(name+"を買い物リストに追加しました。");return;
+    if(!shopping.some(item=>normalizeText(item.name)===normalizeText(shoppingName))){
+      shopping.push({id:makeId(),name:shoppingName,qty:"",done:false});
+      persist();
+      render();
+    }
+    speakReply(shoppingName+"を買い物リストに追加しました。");return;
   }
   if(existing && /(使った|消費した|減った|なくなった)/.test(n)){
     const m=n.match(/(\d+|[一二三四五六七八九十]+)(本|個|袋|箱|パック|枚|杯|台|セット)?(使った|消費した|減った)/);
@@ -459,7 +488,12 @@ function handleVoiceCommand(raw){
   if(existing){
     speakReply(existing.name+"は現在"+existing.quantity+existing.unit+"あります。使った数や、買い物リストに追加することも言えます。");return;
   }
-  speakReply("うまく理解できませんでした。例えば、カシューナッツを1個追加、牛乳を1本使った、牛乳の消費期限は1月5日、のように話してください。");
+  // 認識が不安定なときに同じエラー音声を連続再生しない。
+  const now=Date.now();
+  if(now-lastUnknownReplyAt>8000){
+    lastUnknownReplyAt=now;
+    speakReply("ごめんなさい、内容が分かりませんでした。もう一度、短く話してください。");
+  }
 }
 
 load(); render();
