@@ -325,7 +325,12 @@ function startVoice(){
   }
   voiceActive=true;
   updateVoiceButtons();
-  speakReply("こんにちは。在庫のことを何でも聞いてください。");
+  // 最初の案内を読み上げる前に、先にマイク認識を開始する。
+  // 読み上げ中も認識が動いていないと、割り込み発話を検出できない。
+  startRecognition();
+  setTimeout(()=>{
+    if(voiceActive) speakReply("こんにちは。在庫のことを何でも聞いてください。");
+  },350);
 }
 function startRecognition(){
   if(!voiceActive||!recognition||restartingRecognition)return;
