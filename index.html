@@ -9,7 +9,8 @@
 :root{--green:#246b52;--green2:#e8f4ee;--ink:#20302a;--muted:#68766f;--line:#dce6df;--bg:#f5f8f6;--orange:#fff1d9;--red:#ffe7e5}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,"Noto Sans JP",sans-serif}
-header{background:var(--green);color:white;padding:20px 16px 18px}
+header{position:relative;background:var(--green);color:white;padding:34px 16px 18px}
+.version{position:absolute;top:8px;left:12px;font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.9}
 header h1{font-size:23px;margin:0 0 5px}
 header p{margin:0;font-size:13px;opacity:.9}
 main{max-width:760px;margin:auto;padding:14px 12px 36px}
@@ -52,6 +53,7 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
 </head>
 <body>
 <header>
+  <div class="version">Ver.1</div>
   <h1>おうち在庫アシスタント</h1>
   <p>家にあるものを管理して、買い忘れ・二重買いを防ごう</p>
 </header>
