@@ -127,6 +127,7 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
   </section>
   <p class="note">※この試作品は1台の端末内に保存します。ブラウザのデータを消去すると登録内容も消えるためご注意ください。</p>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
 const STORAGE_KEY = "ouchi_inventory_v1";
 let recognition = null;
@@ -513,34 +514,30 @@ function handleVoiceCommand(raw){
   }
 }
 
-let barcodeStream=null, barcodeActive=false, barcodeDetector=null, barcodeFrame=null;
+let barcodeActive=false, barcodeReader=null;
 async function startBarcodeScan(){
   const status=document.getElementById("barcodeStatus");
-  if(!("BarcodeDetector" in window)){
-    status.textContent="このブラウザはバーコード読み取りに対応していません。Chromeを最新版に更新してお試しください。";return;
-  }
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){status.textContent="カメラを利用できません。HTTPSのページをChromeで開いてください。";return;}
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){status.textContent="カメラを利用できません。HTTPSのページをSafariで開き、カメラの使用を許可してください。";return;}
+  if(!window.ZXing || !ZXing.BrowserMultiFormatReader){status.textContent="バーコード読み取り機能を読み込めませんでした。インターネット接続を確認してください。";return;}
   try{
-    barcodeDetector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128"]});
-    barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-    const video=document.getElementById("barcodeVideo");video.srcObject=barcodeStream;video.classList.remove("hidden");
-    await video.play();barcodeActive=true;
+    barcodeReader=new ZXing.BrowserMultiFormatReader();
+    const video=document.getElementById("barcodeVideo");video.classList.remove("hidden");
+    barcodeActive=true;
     document.getElementById("scanStart").disabled=true;document.getElementById("scanStop").disabled=false;
-    status.textContent="バーコードをカメラに映してください。";
-    scanBarcodeFrame();
-  }catch(e){status.textContent="カメラを起動できませんでした。ブラウザのカメラ使用を許可してください。";stopBarcodeScan();}
-}
-async function scanBarcodeFrame(){
-  if(!barcodeActive)return;
-  const video=document.getElementById("barcodeVideo");
-  try{
-    if(video.readyState>=2){const codes=await barcodeDetector.detect(video);if(codes.length){const code=codes[0].rawValue;document.getElementById("barcode").value=code;stopBarcodeScan();await lookupBarcodeProduct(code);return;}}
-  }catch(e){}
-  if(barcodeActive)barcodeFrame=requestAnimationFrame(scanBarcodeFrame);
+    status.textContent="バーコードをカメラに映してください。読み取りには少し時間がかかることがあります。";
+    await barcodeReader.decodeFromVideoDevice(undefined,video,(result,err)=>{
+      if(result && barcodeActive){
+        const code=result.getText();
+        document.getElementById("barcode").value=code;
+        stopBarcodeScan();
+        lookupBarcodeProduct(code);
+      }
+    });
+  }catch(e){status.textContent="カメラを起動できませんでした。Safariのカメラ使用を許可してください。";stopBarcodeScan();}
 }
 function stopBarcodeScan(){
-  barcodeActive=false;if(barcodeFrame)cancelAnimationFrame(barcodeFrame);
-  if(barcodeStream){barcodeStream.getTracks().forEach(t=>t.stop());barcodeStream=null;}
+  barcodeActive=false;
+  if(barcodeReader){try{barcodeReader.reset();}catch(e){}barcodeReader=null;}
   const video=document.getElementById("barcodeVideo");if(video){video.pause();video.srcObject=null;video.classList.add("hidden");}
   const start=document.getElementById("scanStart"),stop=document.getElementById("scanStop");
   if(start)start.disabled=false;if(stop)stop.disabled=true;
