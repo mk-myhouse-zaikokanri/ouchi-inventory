@@ -35,7 +35,7 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
 .actions button{flex:1}
 .tabs{display:flex;gap:7px;margin:14px 0;overflow:auto}
 .tab{flex:1;white-space:nowrap;background:#e7eee9;color:var(--muted)}
-.tab.active{background:var(--green);color:white}
+.tab.active{background:var(--green);color:white}.tabPanel.hidden{display:none!important}
 .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
 .item:first-child{border-top:0}
 .iteminfo{flex:1;min-width:0}
@@ -56,7 +56,7 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
 </head>
 <body>
 <header>
-  <div class="version">Ver.2</div>
+  <div class="version">Ver.4</div>
   <h1>おうち在庫アシスタント</h1>
   <p>家にあるものを管理して、買い忘れ・二重買いを防ごう</p>
 </header>
@@ -66,6 +66,13 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
     <div class="stat" role="button" tabindex="0" aria-label="買い物リストを開く" onclick="showTab('shopping')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping')}"><span>買い物リスト</span><strong id="shoppingCount">0</strong></div>
   </section>
 
+  <nav class="tabs" aria-label="画面切り替え">
+    <button type="button" class="tab active" data-tab="registration" onclick="showTab('registration')">商品登録</button>
+    <button type="button" class="tab" data-tab="inventory" onclick="showTab('inventory')">登録商品</button>
+    <button type="button" class="tab" data-tab="shopping" onclick="showTab('shopping')">買い物リスト</button>
+  </nav>
+
+  <div id="registrationPanel" class="tabPanel">
   <section class="panel" id="voicePanel">
     <h2>音声アシスタント</h2>
     <p class="note">マイクを開始すると、話しかけるだけで在庫の確認・更新や買い物リストへの追加ができます。</p>
@@ -106,14 +113,15 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
     </div>
     <p class="note">期限は必要な商品のみ入力してください。登録内容はこの端末のブラウザに自動保存されます。</p>
   </section>
+  </div>
 
-  <section class="panel" id="inventoryPanel">
+  <section class="panel hidden tabPanel" id="inventoryPanel">
     <h2>在庫一覧</h2>
     <input id="search" placeholder="商品名を検索" oninput="render()" style="margin-bottom:10px">
     <div id="inventoryList"></div>
   </section>
 
-  <section class="panel hidden" id="shoppingPanel">
+  <section class="panel hidden tabPanel" id="shoppingPanel">
     <h2>買い物リスト</h2>
     <div class="formgrid">
       <input id="shoppingName" placeholder="買うもの（例：卵）">
@@ -180,6 +188,7 @@ function editProduct(id){
   document.getElementById("formTitle").textContent="商品を編集";
   document.getElementById("saveBtn").textContent="変更を保存";
   document.getElementById("cancelBtn").style.display="block";
+  showTab("registration");
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function cancelEdit(){
@@ -230,9 +239,14 @@ function removeShopping(id){
   shopping=shopping.filter(s=>s.id!==id); persist();
 }
 function showTab(tab){
+  document.getElementById("registrationPanel").classList.toggle("hidden",tab!=="registration");
   document.getElementById("inventoryPanel").classList.toggle("hidden",tab!=="inventory");
   document.getElementById("shoppingPanel").classList.toggle("hidden",tab!=="shopping");
-  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  document.querySelectorAll(".tab").forEach(b=>{
+    const active=b.dataset.tab===tab;
+    b.classList.toggle("active",active);
+    b.setAttribute("aria-selected",active?"true":"false");
+  });
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -555,7 +569,7 @@ async function lookupBarcodeProduct(code){
 }
 window.addEventListener("pagehide",stopBarcodeScan);
 
-load(); render();
+load(); render(); showTab("registration");
 </script>
 </body>
 </html>
