@@ -18,6 +18,9 @@ main{max-width:760px;margin:auto;padding:14px 12px 36px}
 .stat{background:white;border:1px solid var(--line);border-radius:14px;padding:14px}
 .stat strong{display:block;font-size:28px;color:var(--green);margin-top:4px}
 .stat span{font-size:13px;color:var(--muted)}
+.stat{cursor:pointer;transition:background .15s,transform .15s}
+.stat:active{transform:scale(.98);background:var(--green2)}
+.stat:focus-visible{outline:3px solid #78b99a;outline-offset:2px}
 .panel{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}
 h2{font-size:17px;margin:0 0 12px}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -59,8 +62,8 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
 </header>
 <main>
   <section class="summary">
-    <div class="stat"><span>登録商品数</span><strong id="totalCount">0</strong></div>
-    <div class="stat"><span>買い物リスト</span><strong id="shoppingCount">0</strong></div>
+    <div class="stat" role="button" tabindex="0" aria-label="在庫一覧を開く" onclick="showTab('inventory')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('inventory')}"><span>登録商品数</span><strong id="totalCount">0</strong></div>
+    <div class="stat" role="button" tabindex="0" aria-label="買い物リストを開く" onclick="showTab('shopping')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping')}"><span>買い物リスト</span><strong id="shoppingCount">0</strong></div>
   </section>
 
   <section class="panel" id="voicePanel">
@@ -103,11 +106,6 @@ button{border:0;border-radius:11px;padding:12px 14px;font-weight:700;cursor:poin
     </div>
     <p class="note">期限は必要な商品のみ入力してください。登録内容はこの端末のブラウザに自動保存されます。</p>
   </section>
-
-  <nav class="tabs">
-    <button class="tab active" data-tab="inventory" onclick="showTab('inventory')">在庫一覧</button>
-    <button class="tab" data-tab="shopping" onclick="showTab('shopping')">買い物リスト</button>
-  </nav>
 
   <section class="panel" id="inventoryPanel">
     <h2>在庫一覧</h2>
